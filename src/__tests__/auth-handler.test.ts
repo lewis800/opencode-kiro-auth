@@ -32,4 +32,35 @@ describe('AuthHandler prompts', () => {
     expect(regionPrompt.placeholder).toBe('eu-west-1')
     expect(regionPrompt.message).toContain('eu-west-1')
   })
+
+  test('hydrates synced accounts without rewriting them to storage', async () => {
+    const handler = new AuthHandler(
+      {
+        auto_sync_kiro_cli: true,
+        account_selection_strategy: 'lowest-usage'
+      },
+      {
+        invalidateCache: () => {},
+        findAll: async () => [{ id: 'acc-1', email: 'user@example.com' }]
+      } as any
+    )
+
+    const accountManager = {
+      replaceAccountsCalls: [] as any[],
+      replaceAccounts(accounts: any[]) {
+        this.replaceAccountsCalls.push(accounts)
+      },
+      addAccount() {
+        throw new Error('addAccount should not be called during initialize')
+      }
+    }
+
+    handler.setAccountManager(accountManager)
+
+    await handler.initialize()
+
+    expect(accountManager.replaceAccountsCalls).toEqual([
+      [{ id: 'acc-1', email: 'user@example.com' }]
+    ])
+  })
 })

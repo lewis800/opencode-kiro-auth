@@ -5,6 +5,7 @@ import { AccountCache } from './infrastructure/database/account-cache.js'
 import { AccountRepository } from './infrastructure/database/account-repository.js'
 import { AccountManager } from './plugin/accounts.js'
 import { loadConfig } from './plugin/config/index.js'
+import { syncKiroProviderConfig } from './plugin/model-sync.js'
 
 type ToastFunction = (message: string, variant: string) => void
 
@@ -29,6 +30,13 @@ export const createKiroPlugin =
     const requestHandler = new RequestHandler(accountManager, config, repository)
 
     return {
+      config: async (input: any) => {
+        const auth = accountManager
+          .getAccounts()
+          .find((account) => account.isHealthy && account.accessToken && account.profileArn)
+
+        await syncKiroProviderConfig(input, id, auth ? accountManager.toAuthDetails(auth) : null)
+      },
       auth: {
         provider: id,
         loader: async (getAuth: any) => {

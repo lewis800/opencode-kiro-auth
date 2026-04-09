@@ -1,5 +1,6 @@
 import type { AccountRepository } from '../../infrastructure/database/account-repository'
 import type { AccountManager } from '../../plugin/accounts'
+import { isPermanentError } from '../../plugin/health'
 import type { ManagedAccount } from '../../plugin/types'
 
 type ToastFunction = (message: string, variant: 'info' | 'warning' | 'success' | 'error') => void
@@ -25,8 +26,13 @@ export class AccountSelector {
     this.checkCircuitBreaker()
 
     let count = this.accountManager.getAccountCount()
+    const allPermanentlyUnhealthy = this.areAllAccountsPermanentlyUnhealthy()
 
-    if (count === 0 && this.config.auto_sync_kiro_cli && !this.triedEmptySync) {
+    if (
+      (count === 0 || allPermanentlyUnhealthy) &&
+      this.config.auto_sync_kiro_cli &&
+      !this.triedEmptySync
+    ) {
       this.triedEmptySync = true
       await this.handleEmptyAccounts()
       count = this.accountManager.getAccountCount()
@@ -71,6 +77,14 @@ export class AccountSelector {
       return `Usage (${email}): ${usedCount}/${limitCount} (${percentage}%)`
     }
     return `Usage (${email}): ${usedCount}`
+  }
+
+  private areAllAccountsPermanentlyUnhealthy(): boolean {
+    const accounts = this.accountManager.getAccounts()
+    return (
+      accounts.length > 0 &&
+      accounts.every((account) => !account.isHealthy && isPermanentError(account.unhealthyReason))
+    )
   }
 
   private checkCircuitBreaker(): void {

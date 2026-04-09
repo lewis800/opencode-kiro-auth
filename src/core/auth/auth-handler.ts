@@ -22,7 +22,7 @@ export class AuthHandler {
       this.repository.invalidateCache()
       const accounts = await this.repository.findAll()
       if (this.accountManager) {
-        for (const a of accounts) this.accountManager.addAccount(a)
+        this.accountManager.replaceAccounts(accounts)
       }
       logger.log('Kiro CLI sync: done', { importedAccounts: accounts.length })
     }

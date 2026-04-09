@@ -4,6 +4,8 @@ import * as lockfile from 'proper-lockfile'
 import { isPermanentError } from '../health'
 import type { ManagedAccount } from '../types'
 
+type LockFunction = (dbPath: string, options: typeof LOCK_OPTIONS) => Promise<() => Promise<void>>
+
 const LOCK_OPTIONS = {
   stale: 10000,
   retries: {
@@ -15,6 +17,22 @@ const LOCK_OPTIONS = {
   realpath: false
 }
 
+export function resolveLockFunction(moduleValue: unknown): LockFunction {
+  const candidates = [
+    moduleValue,
+    (moduleValue as any)?.lock,
+    (moduleValue as any)?.default,
+    (moduleValue as any)?.default?.lock
+  ]
+
+  const resolved = candidates.find((candidate) => typeof candidate === 'function')
+  if (!resolved) {
+    throw new Error('proper-lockfile lock function unavailable')
+  }
+
+  return resolved as LockFunction
+}
+
 export async function withDatabaseLock<T>(dbPath: string, fn: () => Promise<T>): Promise<T> {
   if (!existsSync(dbPath)) {
     const dir = dbPath.substring(0, dbPath.lastIndexOf('/'))
@@ -24,7 +42,8 @@ export async function withDatabaseLock<T>(dbPath: string, fn: () => Promise<T>):
 
   let release: (() => Promise<void>) | null = null
   try {
-    release = await lockfile.lock(dbPath, LOCK_OPTIONS)
+    const lock = resolveLockFunction(lockfile)
+    release = await lock(dbPath, LOCK_OPTIONS)
     return await fn()
   } finally {
     if (release) {

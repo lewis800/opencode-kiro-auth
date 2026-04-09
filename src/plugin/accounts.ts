@@ -65,6 +65,10 @@ export class AccountManager {
   getAccounts(): ManagedAccount[] {
     return [...this.accounts]
   }
+  replaceAccounts(accounts: ManagedAccount[]): void {
+    this.accounts = [...accounts]
+    this.cursor = Math.min(this.cursor, Math.max(0, this.accounts.length - 1))
+  }
   shouldShowToast(debounce = 10000): boolean {
     if (Date.now() - this.lastToastTime < debounce) return false
     this.lastToastTime = Date.now()

@@ -9,7 +9,7 @@ function extractProfileArn(value: unknown): string | undefined {
   return typeof arn === 'string' && arn.trim() ? arn.trim() : undefined
 }
 
-function getWindowsDesktopProfilePath(): string {
+export function getWindowsDesktopProfilePath(): string {
   return join(
     process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'),
     'Kiro',

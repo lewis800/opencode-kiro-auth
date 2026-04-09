@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { withDatabaseLock } from '../plugin/storage/locked-operations.js'
+import { resolveLockFunction, withDatabaseLock } from '../plugin/storage/locked-operations.js'
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -39,4 +39,13 @@ describe('withDatabaseLock', () => {
 
     expect(secondEnteredWhileFirstHeld).toBe(false)
   }, 20000)
+
+  test('resolves the proper-lockfile lock function across interop shapes', () => {
+    const lock = async () => async () => {}
+
+    expect(resolveLockFunction(lock)).toBe(lock)
+    expect(resolveLockFunction({ lock })).toBe(lock)
+    expect(resolveLockFunction({ default: lock })).toBe(lock)
+    expect(resolveLockFunction({ default: { lock } })).toBe(lock)
+  })
 })

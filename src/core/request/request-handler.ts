@@ -69,10 +69,6 @@ export class RequestHandler {
         throw new Error(check.error)
       }
 
-      if (this.allAccountsPermanentlyUnhealthy()) {
-        throw new Error('All accounts are permanently unhealthy (quota exceeded or suspended)')
-      }
-
       let acc = await this.accountSelector.selectHealthyAccount(showToast)
       if (!acc) {
         consecutiveNullAccounts++
