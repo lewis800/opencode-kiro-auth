@@ -61,6 +61,7 @@ export class RequestHandler {
     let reductionFactor = 1.0
     let retry = 0
     let consecutiveNullAccounts = 0
+    let attemptedAccessDeniedRecovery = false
     const retryContext = this.retryStrategy.createContext()
 
     while (true) {
@@ -110,6 +111,16 @@ export class RequestHandler {
             prep.conversationId,
             prep.streaming
           )
+        }
+
+        if (res.status === 403 && !attemptedAccessDeniedRecovery) {
+          attemptedAccessDeniedRecovery = true
+          const recovery = await this.tokenRefresher.recoverFromAccessDenied(acc, showToast)
+          if (recovery.recovered) {
+            acc = recovery.account
+            await this.sleep(250)
+            continue
+          }
         }
 
         const errorResult = await this.errorHandler.handle(
