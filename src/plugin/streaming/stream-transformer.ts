@@ -52,7 +52,23 @@ export async function* transformKiroStream(
       for (const event of events.events) {
         if (event.type === 'contextUsage' && event.data.contextUsagePercentage) {
           contextUsagePercentage = event.data.contextUsagePercentage
+        } else if (event.type === 'reasoning' && event.data) {
+          // Native reasoning frame (reasoningContentEvent). Surface directly as
+          // a thinking delta; no <thinking> tag scraping needed.
+          totalContent += event.data
+          for (const ev of createThinkingDeltaEvents(event.data, streamState)) {
+            yield convertToOpenAI(ev, conversationId, model)
+          }
+          continue
         } else if (event.type === 'content' && event.data) {
+          // The native reasoning stream finished once real content starts;
+          // close any open thinking block before emitting text.
+          if (streamState.thinkingBlockIndex != null && !streamState.thinkingExtracted) {
+            streamState.thinkingExtracted = true
+            for (const ev of stopBlock(streamState.thinkingBlockIndex, streamState)) {
+              yield convertToOpenAI(ev, conversationId, model)
+            }
+          }
           totalContent += event.data
 
           if (!thinkingRequested) {

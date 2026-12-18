@@ -137,6 +137,19 @@ Add the plugin to your `opencode.json` or `opencode.jsonc`:
 }
 ```
 
+### OpenCode V2
+
+V2 discovers the plugin's Kiro models dynamically, so no manual `provider.models` block is needed:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["@zhafron/opencode-kiro-auth"]
+}
+```
+
+Authenticate through the Kiro integration in OpenCode, then run `/kiro-sync` to refresh the discovered model catalog. For CLI authentication, run `kiro-cli login` and then `/kiro-sync` to import the session and refresh models. The V2 adapter keeps requests on a token-protected loopback listener and reuses the existing account rotation, retries, and stream conversion.
+
 ## Setup
 
 1. **Authentication via Kiro CLI (Recommended)**:

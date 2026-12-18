@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, promises as fs } from 'node:fs'
-import * as lockfile from 'proper-lockfile'
 import { isPermanentError } from '../health'
 import type { ManagedAccount } from '../types'
-
-type LockFunction = (dbPath: string, options: typeof LOCK_OPTIONS) => Promise<() => Promise<void>>
 
 const LOCK_OPTIONS = {
   stale: 10000,
@@ -17,20 +14,51 @@ const LOCK_OPTIONS = {
   realpath: false
 }
 
-export function resolveLockFunction(moduleValue: unknown): LockFunction {
-  const candidates = [
-    moduleValue,
-    (moduleValue as any)?.lock,
-    (moduleValue as any)?.default,
-    (moduleValue as any)?.default?.lock
-  ]
+async function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
-  const resolved = candidates.find((candidate) => typeof candidate === 'function')
-  if (!resolved) {
-    throw new Error('proper-lockfile lock function unavailable')
+async function acquireLock(lockPath: string): Promise<() => Promise<void>> {
+  let lastError: unknown
+
+  for (let attempt = 0; attempt <= LOCK_OPTIONS.retries.retries; attempt++) {
+    try {
+      await fs.mkdir(lockPath)
+      const heartbeat = setInterval(
+        () => {
+          fs.utimes(lockPath, new Date(), new Date()).catch(() => {})
+        },
+        Math.max(1000, Math.floor(LOCK_OPTIONS.stale / 3))
+      )
+
+      return async () => {
+        clearInterval(heartbeat)
+        await fs.rm(lockPath, { recursive: true, force: true })
+      }
+    } catch (e: any) {
+      lastError = e
+      if (e?.code !== 'EEXIST') throw e
+
+      try {
+        const stat = await fs.stat(lockPath)
+        if (Date.now() - stat.mtimeMs > LOCK_OPTIONS.stale) {
+          await fs.rm(lockPath, { recursive: true, force: true })
+          continue
+        }
+      } catch (statError: any) {
+        if (statError?.code === 'ENOENT') continue
+        throw statError
+      }
+
+      const delay = Math.min(
+        LOCK_OPTIONS.retries.maxTimeout,
+        LOCK_OPTIONS.retries.minTimeout * Math.pow(LOCK_OPTIONS.retries.factor, attempt)
+      )
+      await sleep(delay)
+    }
   }
 
-  return resolved as LockFunction
+  throw lastError instanceof Error ? lastError : new Error('Failed to acquire database lock')
 }
 
 export async function withDatabaseLock<T>(dbPath: string, fn: () => Promise<T>): Promise<T> {
@@ -42,8 +70,7 @@ export async function withDatabaseLock<T>(dbPath: string, fn: () => Promise<T>):
 
   let release: (() => Promise<void>) | null = null
   try {
-    const lock = resolveLockFunction(lockfile)
-    release = await lock(dbPath, LOCK_OPTIONS)
+    release = await acquireLock(`${dbPath}.lock`)
     return await fn()
   } finally {
     if (release) {

@@ -1,4 +1,5 @@
 import type { AccountRepository } from '../../infrastructure/database/account-repository'
+import { kiroFetch } from '../../kiro/fetch'
 import type { AccountManager } from '../../plugin/accounts'
 import type { KiroConfig } from '../../plugin/config'
 import { isPermanentError } from '../../plugin/health'
@@ -96,7 +97,7 @@ export class RequestHandler {
       }
 
       try {
-        const res = await fetch(prep.url, prep.init)
+        const res = await kiroFetch(prep.url, prep.init)
 
         if (apiTimestamp) {
           this.logResponse(res, prep, apiTimestamp)

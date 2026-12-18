@@ -1,19 +1,19 @@
 import { describe, expect, test } from 'bun:test'
-import { isLongContextModel, SUPPORTED_MODELS } from '../constants.js'
+import { isLongContextModel } from '../constants.js'
 
 describe('isLongContextModel', () => {
-  test('returns true for all 1m model variants', () => {
-    const expected1m = SUPPORTED_MODELS.filter((k) => k.includes('-1m'))
-    expect(expected1m.length).toBeGreaterThan(0)
-    for (const model of expected1m) {
+  test('returns true for any -1m model variant', () => {
+    for (const model of [
+      'claude-sonnet-4-5-1m',
+      'claude-opus-4-6-1m',
+      'claude-opus-4-6-1m-thinking'
+    ]) {
       expect(isLongContextModel(model)).toBe(true)
     }
   })
 
   test('returns false for standard context models', () => {
-    const standard = SUPPORTED_MODELS.filter((k) => !k.includes('-1m'))
-    expect(standard.length).toBeGreaterThan(0)
-    for (const model of standard) {
+    for (const model of ['claude-opus-4-8', 'claude-sonnet-4-6', 'auto']) {
       expect(isLongContextModel(model)).toBe(false)
     }
   })

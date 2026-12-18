@@ -17,9 +17,16 @@ export function convertToOpenAI(event: StreamEvent, id: string, model: string): 
         finish_reason: null
       })
     } else if (event.delta.type === 'thinking_delta') {
+      // The Kiro provider declares the `@ai-sdk/github-copilot` npm, whose
+      // streaming parser reads reasoning from `reasoning_text` (NOT the generic
+      // openai-compatible `reasoning_content`). Emit `reasoning_text` so opencode
+      // creates reasoning parts; keep `reasoning_content` for other consumers.
       base.choices.push({
         index: 0,
-        delta: { reasoning_content: event.delta.thinking },
+        delta: {
+          reasoning_text: event.delta.thinking,
+          reasoning_content: event.delta.thinking
+        },
         finish_reason: null
       })
     } else if (event.delta.type === 'input_json_delta') {

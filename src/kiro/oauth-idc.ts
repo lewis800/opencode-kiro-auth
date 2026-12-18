@@ -1,5 +1,6 @@
 import { KIRO_AUTH_SERVICE, KIRO_CONSTANTS, buildUrl, normalizeRegion } from '../constants'
 import type { KiroRegion } from '../plugin/types'
+import { kiroFetch } from './fetch'
 
 export interface KiroIDCAuthorization {
   verificationUrl: string
@@ -34,7 +35,7 @@ export async function authorizeKiroIDC(
   const effectiveStartUrl = startUrl || KIRO_AUTH_SERVICE.BUILDER_ID_START_URL
 
   try {
-    const registerResponse = await fetch(`${ssoOIDCEndpoint}/client/register`, {
+    const registerResponse = await kiroFetch(`${ssoOIDCEndpoint}/client/register`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -62,7 +63,7 @@ export async function authorizeKiroIDC(
       throw error
     }
 
-    const deviceAuthResponse = await fetch(`${ssoOIDCEndpoint}/device_authorization`, {
+    const deviceAuthResponse = await kiroFetch(`${ssoOIDCEndpoint}/device_authorization`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -142,7 +143,7 @@ export async function pollKiroIDCToken(
     await new Promise((resolve) => setTimeout(resolve, currentInterval))
 
     try {
-      const tokenResponse = await fetch(`${ssoOIDCEndpoint}/token`, {
+      const tokenResponse = await kiroFetch(`${ssoOIDCEndpoint}/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
